@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"encoding/json"
 	"fmt"
 
 	"github.com/hyperledger/fabric-contract-api-go/contractapi"
@@ -161,23 +162,20 @@ func (s *SettlementContract) ExecuteSettlement(
 		return nil, err
 	}
 
+	// RTGS netting is derived, never accumulated: each settlement writes one
+	// detail row keyed by its own txID, so a month-start burst of concurrent
+	// settlements shares no keys and cannot MVCC-conflict. GetRTGSNet sums
+	// the rows on read (and the SQL state store nets them in one GROUP BY).
 	for _, a := range allocs {
 		if a.TotalPaise == 0 {
 			continue
 		}
-		rtgsKey, err := makeKey(ctx, typeRTGS, valueDate, a.MSP)
+		rtgsKey, err := makeKey(ctx, typeRTGS, valueDate, a.MSP, ctx.GetStub().GetTxID())
 		if err != nil {
 			return nil, err
 		}
-		var net RTGSNet
-		if _, err := getJSON(ctx, rtgsKey, &net); err != nil {
-			return nil, err
-		}
-		net.DocType = typeRTGS
-		net.ValueDate = valueDate
-		net.MSP = a.MSP
-		net.AmountPaise += a.TotalPaise
-		if err := putJSON(ctx, rtgsKey, net); err != nil {
+		detail := RTGSNet{DocType: typeRTGS, ValueDate: valueDate, MSP: a.MSP, AmountPaise: a.TotalPaise}
+		if err := putJSON(ctx, rtgsKey, detail); err != nil {
 			return nil, err
 		}
 	}
@@ -228,19 +226,25 @@ func (s *SettlementContract) GetSettlement(ctx contractapi.TransactionContextInt
 	return &st, nil
 }
 
-// GetRTGSNet returns the netted payout due to one lender on one value date.
+// GetRTGSNet nets one lender's payout for one value date by summing the
+// per-settlement detail rows.
 func (s *SettlementContract) GetRTGSNet(ctx contractapi.TransactionContextInterface, valueDate, msp string) (*RTGSNet, error) {
-	key, err := makeKey(ctx, typeRTGS, valueDate, msp)
+	iter, err := ctx.GetStub().GetStateByPartialCompositeKey(typeRTGS, []string{valueDate, msp})
 	if err != nil {
 		return nil, err
 	}
-	var net RTGSNet
-	found, err := getJSON(ctx, key, &net)
-	if err != nil {
-		return nil, err
-	}
-	if !found {
-		return &RTGSNet{DocType: typeRTGS, ValueDate: valueDate, MSP: msp, AmountPaise: 0}, nil
+	defer iter.Close()
+	net := RTGSNet{DocType: typeRTGS, ValueDate: valueDate, MSP: msp}
+	for iter.HasNext() {
+		kv, err := iter.Next()
+		if err != nil {
+			return nil, err
+		}
+		var detail RTGSNet
+		if err := json.Unmarshal(kv.Value, &detail); err != nil {
+			return nil, err
+		}
+		net.AmountPaise += detail.AmountPaise
 	}
 	return &net, nil
 }

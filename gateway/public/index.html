@@ -344,7 +344,8 @@ function field(name, label, val = '', required = true) {
   return `<label class="fld"><span>${label}</span><input name="${name}" value="${val}"${required ? ' required' : ''}></label>`;
 }
 
-const ACTION_FORMS = {
+function actionForms() {
+  return {
   nbfc: [
     {
       title: 'Register CLA', id: 'register-cla',
@@ -374,7 +375,7 @@ const ACTION_FORMS = {
     {
       title: 'Propose transfer (sell stake, TLE)', id: 'tle-propose-nbfc',
       html: `<div class="row">${field('transferID', 'Transfer ID', 'TLE-002')}${field('loanID', 'Loan', 'LOAN-H1')}</div>
-             <div class="row">${field('buyerMSP', 'Buyer MSP', 'Org2MSP')}${field('units', 'Units', '25000')}${field('price', 'Price ₹', '24000')}</div>`,
+             <div class="row">${field('buyerMSP', 'Buyer MSP', orgMSPs.bank ?? 'BankMSP')}${field('units', 'Units', '25000')}${field('price', 'Price ₹', '24000')}</div>`,
       submit: (f) => api('/api/transfers', { method: 'POST', body: {
         transferID: f.transferID.value, loanID: f.loanID.value, buyerMSP: f.buyerMSP.value,
         units: f.units.value, pricePaise: Math.round(Number(f.price.value) * 100),
@@ -394,7 +395,7 @@ const ACTION_FORMS = {
     {
       title: 'Propose transfer (sell stake, TLE)', id: 'tle-propose-bank',
       html: `<div class="row">${field('transferID', 'Transfer ID', 'TLE-003')}${field('loanID', 'Loan', 'LOAN-H1')}</div>
-             <div class="row">${field('buyerMSP', 'Buyer MSP', 'Org1MSP')}${field('units', 'Units', '25000')}${field('price', 'Price ₹', '24000')}</div>`,
+             <div class="row">${field('buyerMSP', 'Buyer MSP', orgMSPs.nbfc ?? 'NbfcMSP')}${field('units', 'Units', '25000')}${field('price', 'Price ₹', '24000')}</div>`,
       submit: (f) => api('/api/transfers', { method: 'POST', body: {
         transferID: f.transferID.value, loanID: f.loanID.value, buyerMSP: f.buyerMSP.value,
         units: f.units.value, pricePaise: Math.round(Number(f.price.value) * 100),
@@ -424,7 +425,8 @@ const ACTION_FORMS = {
     { title: 'Accept transfer (as buyer Bank 2)', id: 'tle-accept-esc', html: tleIdHTML(), submit: (f) => api(`/api/transfers/${f.transferID.value}/accept`, { method: 'POST', body: {} }) },
   ],
   rbi: [],
-};
+  };
+}
 
 function dpdHTML() {
   return `<div class="row">${field('loanID', 'Loan', 'LOAN-H1')}${field('dpd', 'DPD', '35')}${field('asOfDate', 'As of', '2026-11-15')}</div>`;
@@ -462,11 +464,12 @@ FROM hissachannel.hissa WHERE db_value->>'docType'='BAL' GROUP BY 1 ORDER BY 2 D
 FROM hissachannel.hissa WHERE db_value->>'docType'='SETTLE' ORDER BY 6, 1` },
   { label: 'Netted RTGS payouts by value date', sql:
 `SELECT db_value->>'valueDate' AS value_date, db_value->>'msp' AS lender,
-       (db_value->>'amountPaise')::bigint/100.0 AS net_payout_rs
-FROM hissachannel.hissa WHERE db_value->>'docType'='RTGS' ORDER BY 1, 3 DESC` },
+       SUM((db_value->>'amountPaise')::bigint)/100.0 AS net_payout_rs,
+       COUNT(*) AS settlements_netted
+FROM hissachannel.hissa WHERE db_value->>'docType'='RTGS' GROUP BY 1, 2 ORDER BY 1, 3 DESC` },
   { label: 'Privacy proof: shared channel sees only term hashes', sql:
 `SELECT encode(key,'escape') AS key, encode(db_value,'hex') AS stored_hash
-FROM hissachannel."hissa$$hcol-Org1MSP-Org2MSP" LIMIT 10` },
+FROM hissachannel."hissa$$hcol-BankMSP-NbfcMSP" LIMIT 10` },
 ];
 
 function renderRbiConsole(host) {
@@ -509,7 +512,7 @@ function renderRbiConsole(host) {
 function renderActions() {
   const host = document.getElementById('actions');
   host.innerHTML = '';
-  const forms = ACTION_FORMS[role.key] ?? [];
+  const forms = actionForms()[role.key] ?? [];
   if (forms.length === 0) {
     renderRbiConsole(host);
     return;

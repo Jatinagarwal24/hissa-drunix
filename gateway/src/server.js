@@ -118,7 +118,22 @@ app.post('/api/webhook/collection', wrap(async (req, res) => {
   ]);
   let settlement = null;
   if (b.autoSettle !== false) {
-    settlement = await submit(escrowOrg, 'settlement', 'ExecuteSettlement', [b.loanID, b.utr]);
+    // The settlement is endorsed by BOTH lenders' peers, which can trail the
+    // collection's block by a moment during bursts; retry until the credit
+    // has propagated to every endorser.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        settlement = await submit(escrowOrg, 'settlement', 'ExecuteSettlement', [b.loanID, b.utr]);
+        break;
+      } catch (err) {
+        const msg = err.details?.map?.((d) => d.message).join('; ') || err.message || '';
+        if (attempt < 8 && /no collection|MVCC_READ_CONFLICT|mismatch/i.test(msg)) {
+          await new Promise((r) => setTimeout(r, 400 * attempt));
+          continue;
+        }
+        throw err;
+      }
+    }
   }
   res.status(201).json({ credited: true, settlement });
 }));

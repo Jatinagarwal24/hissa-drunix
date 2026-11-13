@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"crypto/x509"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ type mockStub struct {
 	transient map[string][]byte
 	events    map[string][]byte
 	txTime    time.Time
+	txCounter int
 }
 
 func newMockStub() *mockStub {
@@ -75,6 +77,11 @@ func (m *mockStub) GetStateByPartialCompositeKey(objectType string, attrs []stri
 
 func (m *mockStub) GetTxTimestamp() (*timestamppb.Timestamp, error) {
 	return timestamppb.New(m.txTime), nil
+}
+
+func (m *mockStub) GetTxID() string {
+	m.txCounter++
+	return fmt.Sprintf("tx-%04d", m.txCounter)
 }
 
 func (m *mockStub) GetTransient() (map[string][]byte, error) {

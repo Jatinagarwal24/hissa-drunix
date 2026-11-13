@@ -49,18 +49,21 @@ Prereqs: Docker, Go 1.21 or later, Node 18 or later, jq. On Windows use WSL2 for
 git clone https://github.com/npci/drunix.git ~/drunix
 cd ~/drunix && make peer orderer configtxgen configtxlator osnadmin cryptogen discover
 
-# 2. Network up, channel created, HISSA deployed
-./network/up.sh
+# 2. Four org network (NbfcMSP, BankMSP, EscrowMSP, RbiMSP), channel, chaincode
+./network/hissa-net/up4.sh ~/drunix
 
 # 3. End to end flow from the CLI
-./network/demo.sh
+./network/hissa-net/demo4.sh
 
 # 4. Gateway and dashboards
 cd gateway && npm install && npm start
 # open http://localhost:8080
+
+# 5. Month start EMI burst across the lite peers and validation services
+node gateway/load-test.js 25
 ```
 
-`gateway/orgs.json` maps roles to MSP identities and peer endpoints; edit paths for your checkout.
+`network/hissa-net/generate.py` emits the whole network definition (cryptogen inputs, configtx, compose) from one org table, so adding an RE is a one line change. `network/up.sh` and `network/demo.sh` run the same flow on the stock two org DRUNIX test network instead. `gateway/orgs.json` maps roles to MSP identities and peer endpoints; edit paths for your checkout.
 
 ## Architecture
 
@@ -83,9 +86,9 @@ cd gateway && npm install && npm start
 - **KeyDB transient store.** Every loan write carries private data between two lenders; the shared transient store cuts latency on exactly that path.
 - **Multi org design.** Mirrors how NPCI runs NACH: neutral operator, members keep their own books.
 
-## Role mapping on the test network
+## The four organisations
 
-The stock DRUNIX test network ships two peer orgs. The 2025 Directions allow the partner bank to run the escrow account, so the prototype maps Org1MSP to the NBFC and Org2MSP to the partner bank, escrow bank and TLE buyer. The chaincode takes MSP IDs as CLA parameters, so a four org deployment (NBFC, bank, escrow, RBI observer) is a configuration change, not a code change.
+`network/hissa-net` runs the production topology: NbfcMSP (originating RE), BankMSP (partner RE), EscrowMSP (escrow bank, which the Directions allow to be a lender too, so it doubles as the TLE buyer in the demo) and RbiMSP (supervisor, reads through its own peer). Every org runs a lite peer, a committing peer and a stateless validation service. The chaincode takes MSP IDs as CLA parameters, so the same contracts also run unchanged on the stock two org test network via `network/up.sh`.
 
 ## Repository layout
 

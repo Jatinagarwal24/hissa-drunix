@@ -1,36 +1,36 @@
 {
   "nbfc": {
-    "mspId": "Org1MSP",
+    "mspId": "NbfcMSP",
     "peerEndpoint": "localhost:7051",
-    "peerHostAlias": "peer0.org1.example.com",
+    "peerHostAlias": "peer0.nbfc.example.com",
     "eventPeerEndpoint": "localhost:7061",
-    "eventPeerHostAlias": "peer1.org1.example.com",
-    "tlsCertPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/tlsca/tlsca.org1.example.com-cert.pem",
-    "certPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/users/User1@org1.example.com/msp/signcerts",
-    "keyPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/users/User1@org1.example.com/msp/keystore"
+    "eventPeerHostAlias": "peer1.nbfc.example.com",
+    "tlsCertPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/nbfc.example.com/tlsca/tlsca.nbfc.example.com-cert.pem",
+    "certPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/nbfc.example.com/users/User1@nbfc.example.com/msp/signcerts",
+    "keyPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/nbfc.example.com/users/User1@nbfc.example.com/msp/keystore"
   },
   "bank": {
-    "mspId": "Org2MSP",
+    "mspId": "BankMSP",
     "peerEndpoint": "localhost:9051",
-    "peerHostAlias": "peer0.org2.example.com",
-    "tlsCertPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/tlsca/tlsca.org2.example.com-cert.pem",
-    "certPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/users/User1@org2.example.com/msp/signcerts",
-    "keyPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/users/User1@org2.example.com/msp/keystore"
+    "peerHostAlias": "peer0.bank.example.com",
+    "tlsCertPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/bank.example.com/tlsca/tlsca.bank.example.com-cert.pem",
+    "certPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/bank.example.com/users/User1@bank.example.com/msp/signcerts",
+    "keyPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/bank.example.com/users/User1@bank.example.com/msp/keystore"
   },
   "escrow": {
-    "mspId": "Org2MSP",
-    "peerEndpoint": "localhost:9051",
-    "peerHostAlias": "peer0.org2.example.com",
-    "tlsCertPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/tlsca/tlsca.org2.example.com-cert.pem",
-    "certPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/users/Admin@org2.example.com/msp/signcerts",
-    "keyPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/users/Admin@org2.example.com/msp/keystore"
+    "mspId": "EscrowMSP",
+    "peerEndpoint": "localhost:11051",
+    "peerHostAlias": "peer0.escrow.example.com",
+    "tlsCertPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/escrow.example.com/tlsca/tlsca.escrow.example.com-cert.pem",
+    "certPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/escrow.example.com/users/User1@escrow.example.com/msp/signcerts",
+    "keyPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/escrow.example.com/users/User1@escrow.example.com/msp/keystore"
   },
   "rbi": {
-    "mspId": "Org1MSP",
-    "peerEndpoint": "localhost:7051",
-    "peerHostAlias": "peer0.org1.example.com",
-    "tlsCertPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/tlsca/tlsca.org1.example.com-cert.pem",
-    "certPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp/signcerts",
-    "keyPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp/keystore"
+    "mspId": "RbiMSP",
+    "peerEndpoint": "localhost:12051",
+    "peerHostAlias": "peer0.rbi.example.com",
+    "tlsCertPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/rbi.example.com/tlsca/tlsca.rbi.example.com-cert.pem",
+    "certPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/rbi.example.com/users/User1@rbi.example.com/msp/signcerts",
+    "keyPath": "C:/Users/Asus/Desktop/hissa-drunix/network/hissa-net/generated/organizations/peerOrganizations/rbi.example.com/users/User1@rbi.example.com/msp/keystore"
   }
 }

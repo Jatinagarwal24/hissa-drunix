@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HISSA Console</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface: #fcfcfb;
+    --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+    --grid: #e1e0d9; --baseline: #c3c2b7; --ring: rgba(11,11,11,0.10);
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #4a3aa7;
+    --good: #0ca30c; --warn: #fab219; --serious: #ec835a; --critical: #d03b3b;
+    --good-text: #006300;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0d0d0d; --surface: #1a1a19;
+      --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+      --grid: #2c2c2a; --baseline: #383835; --ring: rgba(255,255,255,0.10);
+      --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #9085e9;
+      --good-text: #0ca30c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 12px 20px; background: var(--surface);
+    border-bottom: 1px solid var(--grid);
+    position: sticky; top: 0; z-index: 5;
+  }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: 0.3px; }
+  header h1 small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .roles { display: flex; gap: 4px; margin-left: auto; }
+  .roles button {
+    border: 1px solid var(--grid); background: transparent; color: var(--ink-2);
+    padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px;
+  }
+  .roles button.active { background: var(--ink); color: var(--page); border-color: var(--ink); }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile {
+    background: var(--surface); border: 1px solid var(--ring); border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .tile .label { color: var(--ink-2); font-size: 12px; }
+  .tile .value { font-size: 26px; font-weight: 650; margin-top: 2px; }
+  .tile .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .grid2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface); border: 1px solid var(--ring); border-radius: 12px;
+    padding: 16px;
+  }
+  .card h2 { font-size: 13px; margin: 0 0 10px; color: var(--ink-2); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--muted); font-size: 12px; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+  tr.sel td { background: color-mix(in srgb, var(--s1) 8%, transparent); }
+  tbody tr { cursor: pointer; }
+  .num { text-align: right; }
+  th.num { text-align: right; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .holders-bar { display: flex; height: 26px; border-radius: 4px; overflow: hidden; gap: 2px; background: var(--page); margin: 8px 0 4px; }
+  .holders-bar div { height: 100%; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; color: var(--ink-2); font-size: 12.5px; }
+  .legend .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 5px; }
+  .feed { max-height: 320px; overflow-y: auto; display: grid; gap: 6px; }
+  .evt { border-left: 3px solid var(--s1); padding: 4px 10px; background: var(--page); border-radius: 0 6px 6px 0; }
+  .evt .n { font-weight: 600; font-size: 12.5px; }
+  .evt .d { color: var(--muted); font-size: 11.5px; }
+  .evt pre { margin: 2px 0 0; font-size: 11px; color: var(--ink-2); white-space: pre-wrap; word-break: break-all; }
+  form.actions { display: grid; gap: 8px; }
+  form.actions .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .fld { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 110px; font-size: 11.5px; color: var(--muted); }
+  .fld input, .fld select { width: 100%; }
+  input, select {
+    background: var(--page); color: var(--ink); border: 1px solid var(--grid);
+    border-radius: 8px; padding: 7px 10px; font-size: 13px; flex: 1; min-width: 90px;
+  }
+  button.act {
+    background: var(--ink); color: var(--page); border: none; border-radius: 8px;
+    padding: 8px 14px; font-size: 13px; cursor: pointer; font-weight: 550;
+  }
+  button.act.secondary { background: transparent; color: var(--ink); border: 1px solid var(--baseline); }
+  .msg { font-size: 12.5px; min-height: 18px; }
+  .msg.err { color: var(--critical); }
+  .msg.ok { color: var(--good-text); }
+  .hidden { display: none !important; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--grid); color: var(--ink-2); }
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 16px; margin-bottom: 10px; }
+  .detail-grid .label { color: var(--muted); font-size: 11.5px; }
+  .detail-grid .v { font-weight: 550; }
+  textarea { width: 100%; min-height: 70px; background: var(--page); color: var(--ink); border: 1px solid var(--grid); border-radius: 8px; padding: 8px 10px; font: 12.5px ui-monospace, monospace; }
+  .scroll-x { overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HISSA<small>co-lending settlement utility on DRUNIX</small></h1>
+  <span class="pill" id="net-pill">connecting…</span>
+  <div class="roles" id="roles"></div>
+</header>
+
+<main>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <div style="display:grid; gap:16px;">
+      <div class="card">
+        <h2 id="loans-title">Loans on ledger</h2>
+        <div class="scroll-x">
+        <table id="loans">
+          <thead><tr>
+            <th>Loan</th><th>CLA</th><th class="num">Principal</th>
+            <th class="num">Outstanding</th><th class="num">EMI</th>
+            <th>Classification</th><th>Status</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        </div>
+      </div>
+
+      <div class="card" id="detail-card">
+        <h2>Loan detail</h2>
+        <div id="detail-empty" style="color:var(--muted)">Select a loan above.</div>
+        <div id="detail" class="hidden">
+          <div class="detail-grid" id="detail-fields"></div>
+          <h2>Participation units by holder</h2>
+          <div class="holders-bar" id="holders-bar"></div>
+          <div class="legend" id="holders-legend"></div>
+          <h2 style="margin-top:14px">Settlements</h2>
+          <div class="scroll-x">
+          <table id="settlements">
+            <thead><tr>
+              <th>UTR</th><th class="num">Collected</th><th class="num">Fees</th>
+              <th class="num">Interest</th><th class="num">Principal</th>
+              <th>Per-lender split</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+          </div>
+          <h2 style="margin-top:14px">Classification views</h2>
+          <div id="class-views"></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid; gap:16px;">
+      <div class="card" id="actions-card">
+        <h2 id="actions-title">Actions</h2>
+        <div id="actions"></div>
+        <div class="msg" id="action-msg"></div>
+      </div>
+      <div class="card">
+        <h2>Live ledger events</h2>
+        <div class="feed" id="feed"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const rupee = (paise) => '₹' + (Number(paise) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+// Fixed entity → color mapping: color follows the org, never its position.
+const ORG_COLORS = {};
+const SLOTS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
+function colorOf(msp) {
+  if (!(msp in ORG_COLORS)) ORG_COLORS[msp] = SLOTS[Object.keys(ORG_COLORS).length % SLOTS.length];
+  return ORG_COLORS[msp];
+}
+
+const BUCKET_STATUS = {
+  'STANDARD': ['var(--good)', '●', 'Standard'],
+  'SMA-0': ['var(--warn)', '▲', 'SMA-0'],
+  'SMA-1': ['var(--warn)', '▲', 'SMA-1'],
+  'SMA-2': ['var(--serious)', '▲', 'SMA-2'],
+  'NPA': ['var(--critical)', '■', 'NPA'],
+};
+function statusChip(bucket) {
+  const [color, icon, label] = BUCKET_STATUS[bucket] ?? ['var(--muted)', '○', bucket ?? '—'];
+  return `<span class="status"><span style="color:${color}">${icon}</span>${label}</span>`;
+}
+
+// Role definitions: which org signs, and which actions the role sees.
+const ROLES = [
+  { key: 'nbfc', name: 'NBFC', desc: 'originating RE' },
+  { key: 'bank', name: 'Bank', desc: 'partner RE' },
+  { key: 'escrow', name: 'Escrow bank', desc: 'collections' },
+  { key: 'rbi', name: 'RBI', desc: 'supervisor (read-only)' },
+];
+let role = ROLES[0];
+let orgMSPs = {};      // orgKey -> MSP (learned from /api/orgs + loans data)
+let loans = [];
+let selectedLoan = null;
+let classifications = {};
+
+async function api(path, opts = {}) {
+  const sep = path.includes('?') ? '&' : '?';
+  const res = await fetch(`${path}${sep}org=${role.key}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error ?? res.statusText);
+  return data;
+}
+
+// ---- header / roles ----
+const rolesEl = document.getElementById('roles');
+for (const r of ROLES) {
+  const b = document.createElement('button');
+  b.textContent = r.name;
+  b.title = r.desc;
+  b.onclick = () => { role = r; render(); refresh(); };
+  b.dataset.key = r.key;
+  rolesEl.appendChild(b);
+}
+
+function render() {
+  for (const b of rolesEl.children) b.classList.toggle('active', b.dataset.key === role.key);
+  renderActions();
+}
+
+// ---- tiles ----
+function renderTiles() {
+  const active = loans.filter(l => l.status === 'ACTIVE');
+  const outstanding = active.reduce((s, l) => s + Number(l.outstandingPaise), 0);
+  const npa = loans.filter(l => classifications[l.id]?.effective === 'NPA').length;
+  const stressed = loans.filter(l => (classifications[l.id]?.effective ?? 'STANDARD') !== 'STANDARD').length;
+  document.getElementById('tiles').innerHTML = `
+    <div class="tile"><div class="label">Loans on ledger</div><div class="value">${loans.length}</div><div class="sub">${active.length} active</div></div>
+    <div class="tile"><div class="label">Outstanding principal</div><div class="value">${rupee(outstanding)}</div><div class="sub">across active loans</div></div>
+    <div class="tile"><div class="label">Stressed exposures</div><div class="value">${stressed}</div><div class="sub">${npa} NPA</div></div>
+    <div class="tile"><div class="label">Acting as</div><div class="value" style="font-size:19px">${role.name}</div><div class="sub">${role.desc}</div></div>`;
+}
+
+// ---- loans table ----
+async function refresh() {
+  try {
+    loans = await api('/api/loans') ?? [];
+    document.getElementById('net-pill').textContent = 'ledger connected';
+  } catch (e) {
+    document.getElementById('net-pill').textContent = 'ledger unreachable: ' + e.message;
+    loans = [];
+  }
+  classifications = {};
+  await Promise.all(loans.map(async (l) => {
+    try { classifications[l.id] = await api(`/api/loans/${l.id}/classification`); } catch {}
+  }));
+  renderTiles();
+  const tb = document.querySelector('#loans tbody');
+  tb.innerHTML = '';
+  for (const l of loans) {
+    const tr = document.createElement('tr');
+    if (selectedLoan === l.id) tr.className = 'sel';
+    tr.innerHTML = `
+      <td>${l.id}</td><td>${l.claID}</td>
+      <td class="num">${rupee(l.principalPaise)}</td>
+      <td class="num">${rupee(l.outstandingPaise)}</td>
+      <td class="num">${rupee(l.emiPaise)}</td>
+      <td>${statusChip(classifications[l.id]?.effective)}</td>
+      <td>${l.status}</td>`;
+    tr.onclick = () => { selectedLoan = l.id; refreshDetail(); refresh(); };
+    tb.appendChild(tr);
+  }
+  if (selectedLoan) refreshDetail();
+}
+
+// ---- loan detail ----
+async function refreshDetail() {
+  const loan = loans.find(l => l.id === selectedLoan);
+  if (!loan) return;
+  document.getElementById('detail-empty').classList.add('hidden');
+  document.getElementById('detail').classList.remove('hidden');
+
+  document.getElementById('detail-fields').innerHTML = `
+    <div><div class="label">Loan</div><div class="v">${loan.id}</div></div>
+    <div><div class="label">Outstanding</div><div class="v">${rupee(loan.outstandingPaise)}</div></div>
+    <div><div class="label">EMI</div><div class="v">${rupee(loan.emiPaise)}</div></div>
+    <div><div class="label">Rate</div><div class="v">${(loan.annualRateBps / 100).toFixed(2)}%</div></div>
+    <div><div class="label">Units</div><div class="v">${Number(loan.totalUnits).toLocaleString('en-IN')}</div></div>
+    <div><div class="label">Next due</div><div class="v">${loan.nextDueDate}</div></div>`;
+
+  try {
+    const holders = await api(`/api/loans/${loan.id}/holders`) ?? [];
+    const bar = document.getElementById('holders-bar');
+    const legend = document.getElementById('holders-legend');
+    bar.innerHTML = ''; legend.innerHTML = '';
+    for (const h of holders) {
+      const seg = document.createElement('div');
+      const pct = (100 * h.units / loan.totalUnits);
+      seg.style.width = pct + '%';
+      seg.style.background = colorOf(h.msp);
+      seg.title = `${h.msp}: ${Number(h.units).toLocaleString('en-IN')} units (${pct.toFixed(1)}%)`;
+      bar.appendChild(seg);
+      legend.insertAdjacentHTML('beforeend',
+        `<span><span class="swatch" style="background:${colorOf(h.msp)}"></span>${h.msp} · ${pct.toFixed(1)}% · ${Number(h.units).toLocaleString('en-IN')} units</span>`);
+    }
+  } catch {}
+
+  try {
+    const colls = await api(`/api/loans/${loan.id}/collections`) ?? [];
+    const tb = document.querySelector('#settlements tbody');
+    tb.innerHTML = '';
+    for (const c of colls.filter(c => c.settled)) {
+      let st = null;
+      try { st = await api(`/api/loans/${loan.id}/settlements/${c.utr}`); } catch {}
+      if (!st) continue;
+      const split = st.allocations.map(a =>
+        `<span class="status"><span class="swatch" style="background:${colorOf(a.msp)}"></span>${a.msp.replace('MSP','')} ${rupee(a.totalPaise)}</span>`
+      ).join(' ');
+      tb.insertAdjacentHTML('beforeend', `<tr style="cursor:default">
+        <td>${c.utr}</td><td class="num">${rupee(st.collectedPaise)}</td>
+        <td class="num">${rupee(st.feePaise)}</td><td class="num">${rupee(st.interestPaise)}</td>
+        <td class="num">${rupee(st.principalPaise)}</td><td>${split}</td></tr>`);
+    }
+  } catch {}
+
+  const cls = classifications[loan.id];
+  const cv = document.getElementById('class-views');
+  if (cls) {
+    const views = Object.entries(cls.lenderViews ?? {}).map(([msp, v]) =>
+      `<span class="status" style="margin-right:14px"><span class="swatch" style="background:${colorOf(msp)}"></span>${msp}: ${statusChip(v.bucket)} <span style="color:var(--muted)">(DPD ${v.dpd}, as of ${v.asOfDate})</span></span>`
+    ).join('');
+    cv.innerHTML = `<div style="margin-bottom:6px">Effective (worst-of, binding on both books): ${statusChip(cls.effective)}</div>${views || '<span style="color:var(--muted)">No lender reports yet.</span>'}`;
+  } else {
+    cv.innerHTML = '<span style="color:var(--muted)">No classification record.</span>';
+  }
+}
+
+// ---- role actions ----
+function field(name, label, val = '', required = true) {
+  return `<label class="fld"><span>${label}</span><input name="${name}" value="${val}"${required ? ' required' : ''}></label>`;
+}
+
+const ACTION_FORMS = {
+  nbfc: [
+    {
+      title: 'Register CLA', id: 'register-cla',
+      html: `<div class="row">${field('claID', 'CLA ID', 'CLA-001')}${field('originatorShareBps', 'NBFC share bps', '2000')}</div>
+             <div class="row">${field('annualRateBps', 'Rate bps', '1800')}${field('servicingFeeBps', 'Fee bps', '1000')}${field('dlgCapBps', 'DLG cap bps', '500')}</div>
+             <div class="row">${field('escrowAccountRef', 'Escrow account ref', 'ESC-ACC-42')}</div>`,
+      submit: (f) => api('/api/clas', { method: 'POST', body: {
+        claID: f.claID.value, originatorMSP: orgMSPs.nbfc, partnerMSP: orgMSPs.bank,
+        escrowMSP: orgMSPs.escrow, originatorShareBps: f.originatorShareBps.value,
+        annualRateBps: f.annualRateBps.value, servicingFeeBps: f.servicingFeeBps.value,
+        dlgCapBps: f.dlgCapBps.value, escrowAccountRef: f.escrowAccountRef.value,
+        privateTerms: { originatorYield: '19.5%', partnerYield: '16.2%', notes: 'demo terms, private to the pair' },
+      }}),
+    },
+    {
+      title: 'Disburse loan', id: 'disburse',
+      html: `<div class="row">${field('loanID', 'Loan ID (hashed ref)', 'LOAN-H1')}${field('claID', 'CLA', 'CLA-001')}</div>
+             <div class="row">${field('principal', 'Principal ₹', '500000')}${field('emi', 'EMI ₹', '12700')}${field('firstDueDate', 'First due', '2026-12-01')}</div>`,
+      submit: (f) => api('/api/loans', { method: 'POST', body: {
+        loanID: f.loanID.value, claID: f.claID.value,
+        principalPaise: Math.round(Number(f.principal.value) * 100),
+        emiPaise: Math.round(Number(f.emi.value) * 100),
+        firstDueDate: f.firstDueDate.value,
+      }}),
+    },
+    { title: 'Report DPD (NBFC book)', id: 'dpd-nbfc', html: dpdHTML(), submit: dpdSubmit },
+    {
+      title: 'Propose transfer (sell stake, TLE)', id: 'tle-propose-nbfc',
+      html: `<div class="row">${field('transferID', 'Transfer ID', 'TLE-002')}${field('loanID', 'Loan', 'LOAN-H1')}</div>
+             <div class="row">${field('buyerMSP', 'Buyer MSP', 'Org2MSP')}${field('units', 'Units', '25000')}${field('price', 'Price ₹', '24000')}</div>`,
+      submit: (f) => api('/api/transfers', { method: 'POST', body: {
+        transferID: f.transferID.value, loanID: f.loanID.value, buyerMSP: f.buyerMSP.value,
+        units: f.units.value, pricePaise: Math.round(Number(f.price.value) * 100),
+      }}),
+    },
+    {
+      title: 'Register DLG', id: 'dlg-reg',
+      html: `<div class="row">${field('claID', 'CLA', 'CLA-001')}${field('collateralRef', 'Collateral ref', 'FD-REF-9')}</div>`,
+      submit: (f) => api(`/api/dlg/${f.claID.value}`, { method: 'POST', body: { collateralRef: f.collateralRef.value } }),
+    },
+    { title: 'Consent to transfer', id: 'tle-consent-nbfc', html: tleIdHTML(), submit: (f) => api(`/api/transfers/${f.transferID.value}/consent`, { method: 'POST', body: {} }) },
+    { title: 'Accept transfer (as buyer)', id: 'tle-accept-nbfc', html: tleIdHTML(), submit: (f) => api(`/api/transfers/${f.transferID.value}/accept`, { method: 'POST', body: {} }) },
+  ],
+  bank: [
+    { title: 'Report DPD (bank book)', id: 'dpd-bank', html: dpdHTML(), submit: dpdSubmit },
+    { title: 'Consent to transfer (as co-lender)', id: 'tle-consent-bank', html: tleIdHTML(), submit: (f) => api(`/api/transfers/${f.transferID.value}/consent`, { method: 'POST', body: {} }) },
+    {
+      title: 'Propose transfer (sell stake, TLE)', id: 'tle-propose-bank',
+      html: `<div class="row">${field('transferID', 'Transfer ID', 'TLE-003')}${field('loanID', 'Loan', 'LOAN-H1')}</div>
+             <div class="row">${field('buyerMSP', 'Buyer MSP', 'Org1MSP')}${field('units', 'Units', '25000')}${field('price', 'Price ₹', '24000')}</div>`,
+      submit: (f) => api('/api/transfers', { method: 'POST', body: {
+        transferID: f.transferID.value, loanID: f.loanID.value, buyerMSP: f.buyerMSP.value,
+        units: f.units.value, pricePaise: Math.round(Number(f.price.value) * 100),
+      }}),
+    },
+    {
+      title: 'Invoke DLG', id: 'dlg-invoke',
+      html: `<div class="row">${field('claID', 'CLA', 'CLA-001')}${field('loanID', 'Loan', 'LOAN-H1')}${field('amount', 'Amount ₹', '20000')}</div>`,
+      submit: (f) => api(`/api/dlg/${f.claID.value}/invoke`, { method: 'POST', body: {
+        loanID: f.loanID.value, amountPaise: Math.round(Number(f.amount.value) * 100),
+      }}),
+    },
+    { title: 'Accept transfer (as buyer)', id: 'tle-accept', html: tleIdHTML(), submit: (f) => api(`/api/transfers/${f.transferID.value}/accept`, { method: 'POST', body: {} }) },
+  ],
+  escrow: [
+    {
+      title: 'Simulate NACH / AutoPay collection', id: 'webhook',
+      html: `<div class="row">${field('loanID', 'Loan', 'LOAN-H1')}${field('amount', 'Amount ₹', '12700')}</div>
+             <div class="row">${field('utr', 'UTR (blank = auto)', '', false)}<label class="fld"><span>Rail</span><select name="source"><option>NACH</option><option>UPI-AUTOPAY</option></select></label></div>
+             <div style="color:var(--muted); font-size:12px">Posts the same payload NPCI’s collection callback would; the waterfall settles in the same block.</div>`,
+      submit: (f) => api('/api/webhook/collection', { method: 'POST', body: {
+        loanID: f.loanID.value, utr: f.utr.value || ('UTR-' + Date.now()),
+        amountPaise: Math.round(Number(f.amount.value) * 100), source: f.source.value,
+        escrowOrg: 'escrow',
+      }}),
+    },
+    { title: 'Accept transfer (as buyer Bank 2)', id: 'tle-accept-esc', html: tleIdHTML(), submit: (f) => api(`/api/transfers/${f.transferID.value}/accept`, { method: 'POST', body: {} }) },
+  ],
+  rbi: [],
+};
+
+function dpdHTML() {
+  return `<div class="row">${field('loanID', 'Loan', 'LOAN-H1')}${field('dpd', 'DPD', '35')}${field('asOfDate', 'As of', '2026-11-15')}</div>`;
+}
+function dpdSubmit(f) {
+  return api(`/api/loans/${f.loanID.value}/dpd`, { method: 'POST', body: { dpd: f.dpd.value, asOfDate: f.asOfDate.value } });
+}
+function tleIdHTML() {
+  return `<div class="row">${field('transferID', 'Transfer ID', 'TLE-001')}</div>`;
+}
+
+const CANNED_QUERIES = [
+  { label: 'Portfolio: all co-lent loans', sql:
+`SELECT db_value->>'id' AS loan, db_value->>'claID' AS cla,
+       (db_value->>'principalPaise')::bigint/100.0 AS principal_rs,
+       (db_value->>'outstandingPaise')::bigint/100.0 AS outstanding_rs,
+       db_value->>'status' AS status
+FROM hissachannel.hissa WHERE db_value->>'docType'='LOAN' ORDER BY 1` },
+  { label: 'Stressed exposures (SMA/NPA) with outstanding', sql:
+`SELECT c.db_value->>'loanID' AS loan, c.db_value->>'effective' AS bucket,
+       (l.db_value->>'outstandingPaise')::bigint/100.0 AS outstanding_rs,
+       c.db_value->>'updatedAt' AS classified_at
+FROM hissachannel.hissa c
+JOIN hissachannel.hissa l ON l.db_value->>'docType'='LOAN' AND l.db_value->>'id' = c.db_value->>'loanID'
+WHERE c.db_value->>'docType'='CLASS' AND c.db_value->>'effective' <> 'STANDARD'` },
+  { label: 'Participation units held, by RE', sql:
+`SELECT db_value->>'msp' AS lender, SUM((db_value->>'units')::bigint) AS units
+FROM hissachannel.hissa WHERE db_value->>'docType'='BAL' GROUP BY 1 ORDER BY 2 DESC` },
+  { label: 'Settlement audit trail', sql:
+`SELECT db_value->>'loanID' AS loan, db_value->>'utr' AS utr,
+       (db_value->>'collectedPaise')::bigint/100.0 AS collected_rs,
+       (db_value->>'interestPaise')::bigint/100.0 AS interest_rs,
+       (db_value->>'principalPaise')::bigint/100.0 AS principal_rs,
+       db_value->>'valueDate' AS value_date
+FROM hissachannel.hissa WHERE db_value->>'docType'='SETTLE' ORDER BY 6, 1` },
+  { label: 'Netted RTGS payouts by value date', sql:
+`SELECT db_value->>'valueDate' AS value_date, db_value->>'msp' AS lender,
+       (db_value->>'amountPaise')::bigint/100.0 AS net_payout_rs
+FROM hissachannel.hissa WHERE db_value->>'docType'='RTGS' ORDER BY 1, 3 DESC` },
+  { label: 'Privacy proof: shared channel sees only term hashes', sql:
+`SELECT encode(key,'escape') AS key, encode(db_value,'hex') AS stored_hash
+FROM hissachannel."hissa$$hcol-Org1MSP-Org2MSP" LIMIT 10` },
+];
+
+function renderRbiConsole(host) {
+  host.innerHTML = `
+    <div style="color:var(--muted); margin-bottom:8px">RBI observes: full ledger visibility, no write access.
+    Supervisory SQL runs directly on the YugabyteDB state store of the observer peer — committed ledger state, not reports.</div>
+    <div class="row" style="display:flex; gap:8px; margin-bottom:8px">
+      <select id="canned" style="flex:1">${CANNED_QUERIES.map((q, i) => `<option value="${i}">${q.label}</option>`).join('')}</select>
+      <button class="act secondary" id="use-canned" type="button">Load</button>
+    </div>
+    <textarea id="sql" placeholder="SELECT ..."></textarea>
+    <div class="row" style="display:flex; gap:8px; margin-top:8px">
+      <button class="act" id="run-sql" type="button">Run supervisory query</button>
+    </div>
+    <div class="scroll-x" style="margin-top:10px"><table id="sql-result"><thead></thead><tbody></tbody></table></div>`;
+  host.querySelector('#use-canned').onclick = () => {
+    host.querySelector('#sql').value = CANNED_QUERIES[Number(host.querySelector('#canned').value)].sql;
+  };
+  host.querySelector('#run-sql').onclick = async () => {
+    const msg = document.getElementById('action-msg');
+    msg.className = 'msg'; msg.textContent = 'running…';
+    try {
+      const res = await fetch('/api/rbi/sql', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql: host.querySelector('#sql').value }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? res.statusText);
+      const table = host.querySelector('#sql-result');
+      table.querySelector('thead').innerHTML = '<tr>' + data.columns.map(c => `<th>${c}</th>`).join('') + '</tr>';
+      table.querySelector('tbody').innerHTML = data.rows.map(r =>
+        '<tr style="cursor:default">' + r.map(v => `<td>${v === null ? '—' : String(v).slice(0, 120)}</td>`).join('') + '</tr>').join('');
+      msg.className = 'msg ok'; msg.textContent = `${data.rowCount} rows`;
+    } catch (err) {
+      msg.className = 'msg err'; msg.textContent = err.message;
+    }
+  };
+}
+
+function renderActions() {
+  const host = document.getElementById('actions');
+  host.innerHTML = '';
+  const forms = ACTION_FORMS[role.key] ?? [];
+  if (forms.length === 0) {
+    renderRbiConsole(host);
+    return;
+  }
+  for (const def of forms) {
+    const form = document.createElement('form');
+    form.className = 'actions';
+    form.innerHTML = `<h2 style="margin:10px 0 2px">${def.title}</h2>${def.html}
+      <div class="row"><button class="act" type="submit">Submit as ${role.name}</button></div>`;
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('action-msg');
+      msg.className = 'msg'; msg.textContent = 'submitting…';
+      try {
+        await def.submit(form.elements);
+        msg.className = 'msg ok'; msg.textContent = `${def.title}: committed to ledger`;
+        refresh();
+      } catch (err) {
+        msg.className = 'msg err'; msg.textContent = `${def.title}: ${err.message}`;
+      }
+    };
+    host.appendChild(form);
+  }
+}
+
+// ---- events feed ----
+function pushEvent(e) {
+  if (e.name === 'connected') return;
+  const feed = document.getElementById('feed');
+  const div = document.createElement('div');
+  div.className = 'evt';
+  div.innerHTML = `<div class="n">${e.name}</div><div class="d">${e.at ?? ''} · block ${e.block ?? '—'}</div>
+    <pre>${JSON.stringify(e.payload ?? {}, null, 0).slice(0, 220)}</pre>`;
+  feed.prepend(div);
+  while (feed.children.length > 40) feed.lastChild.remove();
+  refresh();
+}
+
+async function initEvents() {
+  try {
+    const recent = await fetch('/api/events/recent').then(r => r.json());
+    for (const e of recent.slice(-15)) pushEvent(e);
+  } catch {}
+  const es = new EventSource('/api/events');
+  es.onmessage = (m) => pushEvent(JSON.parse(m.data));
+}
+
+// ---- boot ----
+(async () => {
+  try {
+    orgMSPs = await fetch('/api/orgs').then(r => r.json());
+  } catch {}
+  // Reserve color slots in fixed, stable order of the configured roles.
+  for (const r of ROLES) if (orgMSPs[r.key]) colorOf(orgMSPs[r.key]);
+  render();
+  refresh();
+  initEvents();
+  setInterval(refresh, 15000);
+})();
+</script>
+</body>
+</html>

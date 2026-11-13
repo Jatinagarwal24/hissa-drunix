@@ -1,0 +1,36 @@
+{
+  "nbfc": {
+    "mspId": "Org1MSP",
+    "peerEndpoint": "localhost:7051",
+    "peerHostAlias": "peer0.org1.example.com",
+    "eventPeerEndpoint": "localhost:7061",
+    "eventPeerHostAlias": "peer1.org1.example.com",
+    "tlsCertPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/tlsca/tlsca.org1.example.com-cert.pem",
+    "certPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/users/User1@org1.example.com/msp/signcerts",
+    "keyPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/users/User1@org1.example.com/msp/keystore"
+  },
+  "bank": {
+    "mspId": "Org2MSP",
+    "peerEndpoint": "localhost:9051",
+    "peerHostAlias": "peer0.org2.example.com",
+    "tlsCertPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/tlsca/tlsca.org2.example.com-cert.pem",
+    "certPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/users/User1@org2.example.com/msp/signcerts",
+    "keyPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/users/User1@org2.example.com/msp/keystore"
+  },
+  "escrow": {
+    "mspId": "Org2MSP",
+    "peerEndpoint": "localhost:9051",
+    "peerHostAlias": "peer0.org2.example.com",
+    "tlsCertPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/tlsca/tlsca.org2.example.com-cert.pem",
+    "certPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/users/Admin@org2.example.com/msp/signcerts",
+    "keyPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org2.example.com/users/Admin@org2.example.com/msp/keystore"
+  },
+  "rbi": {
+    "mspId": "Org1MSP",
+    "peerEndpoint": "localhost:7051",
+    "peerHostAlias": "peer0.org1.example.com",
+    "tlsCertPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/tlsca/tlsca.org1.example.com-cert.pem",
+    "certPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp/signcerts",
+    "keyPath": "C:/Users/Asus/drunix/drunix-network/test-network/organizations/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp/keystore"
+  }
+}

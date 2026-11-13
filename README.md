@@ -4,7 +4,7 @@
 
 Citi x NPCI DRUNIX Hackathon 2026 (Innovation Carnival, challenge CHL-7007). Track: Financial Inclusion.
 
-> Status: proposal stage. Idea submitted 24 Oct 2026. Build runs 10 to 22 Nov 2026. Everything under "Architecture" below is planned unless marked otherwise.
+> Status: working prototype. Idea round cleared 13 Nov 2026. The chaincode, network, gateway and dashboards below run end to end on the DRUNIX test network using the official npcioss images.
 
 ## Team
 
@@ -25,54 +25,75 @@ In co-lending a bank and an NBFC fund each loan together, typically 80:20. Every
 
 HISSA ("hissa" means share) puts each co-lent loan on a DRUNIX network operated by NPCI. The loan is cut into participation units held by the two lenders in their agreed ratio. Collections, splits, classification and transfers settle as shared state that neither lender owns alone and the regulator can read. Think of it as NACH for co-lending.
 
-## Lifecycle on-chain
+## What actually runs (prototype)
 
-1. **CLA registry.** The master agreement (ratio, blended rate, fee split, DLG cap, escrow reference) is registered once. Terms live in a private data collection shared by the two lenders and the escrow bank.
-2. **Loan tokenisation.** On disbursal, chaincode mints units (8,000 bank / 2,000 NBFC per Rs 10,000). The 10% retention floor is enforced in code. Borrower PII never touches the shared channel.
-3. **Collections and settlement.** UPI AutoPay / NACH events credit a tokenised escrow ledger. The settlement contract applies the waterfall and credits each lender at T+0, netting to one RTGS instruction per bank per day.
-4. **Classification.** DPD/SMA/NPA is one shared state with a worst-of rule. An update reaches both books in minutes.
-5. **Transfer of exposure.** Selling a share to another bank is a unit transfer with consent (TLE). Later extends to direct assignment and PTC securitisation.
-6. **Supervision.** RBI's read-only node runs SQL (YugabyteDB) over ledger state.
+1. **Seven Go contracts in one chaincode** (`chaincode/hissa`): `cla`, `token`, `escrow`, `settlement`, `classification`, `tle`, `dlg`. The RBI rules are code, not SOPs: the 10 percent retention floor is enforced at origination and on every transfer, classification follows a worst-of rule across lender views, DLG draws are capped at 5 percent of disbursed amount, and every state change needs both lenders' endorsement (`AND('Org1MSP.peer','Org2MSP.peer')`).
+2. **Unit tests** covering the full demo flow plus the guard rails: retention floor, duplicate UTR replay, double settlement, partial payment waterfall, access control per MSP.
+3. **DRUNIX test network** from the official `npcioss/drunix` images: orderer, a lite peer and committing peer per org, a stateless validation service (VSCC) per org, KeyDB transient store per org, YugabyteDB state store per org. Channel `hissachannel`.
+4. **Private data collection** per lender pair. Commercial terms live only on the two lenders' peers; the shared channel carries a salted hash. Both sides are queryable in SQL to prove it.
+5. **Node gateway** (`gateway/`) on the Fabric Gateway SDK: REST over all contracts, a simulated UPI AutoPay or NACH collection webhook that credits escrow and settles in the same request, and a server sent events stream of chaincode events.
+6. **Role console** (`gateway/public`): one page, four roles. NBFC registers CLAs and disburses, the bank reports DPD and trades exposure, the escrow bank fires collections, and RBI gets a read only portfolio view plus a live SQL console over the YugabyteDB state store.
 
-## Architecture (planned)
+## Demo flow
+
+Register CLA (private terms via transient) then disburse Rs 5,00,000 at 80:20 (400,000 and 100,000 units). EMI 1 of Rs 12,700 arrives by NACH and settles T+0 through the fees, interest, principal waterfall. The bank books DPD 35 and SMA-1 becomes effective for both books in one block. The NBFC sells 50,000 units to the bank with consent; a sale that would breach the 10 percent floor is rejected by the contract. EMI 2 splits across the new holders automatically. The loan slips to NPA and the bank draws the DLG inside its cap. RBI runs portfolio SQL on committed ledger state.
+
+Run it: `network/demo.sh` executes the whole flow against the live network from the CLI.
+
+## Running the prototype
+
+Prereqs: Docker, Go 1.21 or later, Node 18 or later, jq. On Windows use WSL2 for the network side.
+
+```
+# 1. DRUNIX and its binaries (one time)
+git clone https://github.com/npci/drunix.git ~/drunix
+cd ~/drunix && make peer orderer configtxgen configtxlator osnadmin cryptogen discover
+
+# 2. Network up, channel created, HISSA deployed
+./network/up.sh
+
+# 3. End to end flow from the CLI
+./network/demo.sh
+
+# 4. Gateway and dashboards
+cd gateway && npm install && npm start
+# open http://localhost:8080
+```
+
+`gateway/orgs.json` maps roles to MSP identities and peer endpoints; edit paths for your checkout.
+
+## Architecture
 
 | Layer | Choice |
 | --- | --- |
-| Ledger | DRUNIX (NPCI's Hyperledger Fabric fork), 5 orgs: originating RE, partner RE, escrow bank, NPCI operator/orderer, RBI observer |
-| Chaincode | Go, fabric-contract-api-go: `cla`, `participation-token`, `escrow`, `settlement-waterfall`, `classification`, `tle`, `dlg` |
-| State DB | YugabyteDB for regulator and escrow SQL reporting |
-| Privacy | Per-pair private data collections via the KeyDB transient store |
-| Scaling | Lite Peers scaled for month-start EMI peaks; stateless Validation Service scaled for NACH presentation batches |
-| Gateway | Node service on the Fabric Gateway SDK: REST APIs, collection webhooks, chaincode event listeners |
-| Deployment | Falcon Helm charts on Kubernetes |
+| Ledger | DRUNIX (NPCI's Hyperledger Fabric fork), official npcioss images |
+| Chaincode | Go, fabric-contract-api-go, seven contracts in one package |
+| Endorsement | AND policy across both lender orgs |
+| State DB | YugabyteDB per org; regulator and escrow reporting in plain SQL over jsonb state |
+| Privacy | Per pair private data collections through the KeyDB transient store |
+| Scaling | Lite peers for endorsement, committing peers for validation and commit, stateless VSCC |
+| Gateway | Node service on the Fabric Gateway SDK: REST, webhook, SSE events |
+| Money | int64 paise everywhere; 1 unit = 1 rupee of principal |
 
 ## Why DRUNIX
 
-- **Lite / Committing Peer separation.** Endorsement scales independently for the 1st to 10th EMI peak without replicating ledger storage.
-- **Stateless Validation Service.** Absorbs NACH presentation bursts in parallel.
-- **YugabyteDB.** Supervisory queries straight from ledger state. LevelDB cannot query, CouchDB does not aggregate at this scale.
+- **Lite and committing peer separation.** Endorsement scales independently for the month start EMI peak without replicating ledger storage.
+- **Stateless validation service.** Absorbs NACH presentation bursts in parallel.
+- **YugabyteDB state store.** Values are jsonb, so "all SMA-2 exposures by NBFC" is one SELECT on the observer node. LevelDB cannot query and CouchDB does not aggregate at this scale.
 - **KeyDB transient store.** Every loan write carries private data between two lenders; the shared transient store cuts latency on exactly that path.
-- **Multi-org design.** Mirrors how NPCI runs NACH: neutral operator, members keep their own books.
+- **Multi org design.** Mirrors how NPCI runs NACH: neutral operator, members keep their own books.
 
-## Build plan (10 to 22 Nov)
+## Role mapping on the test network
 
-| Days | Work |
-| --- | --- |
-| 1 to 2 | Four-org DRUNIX test network |
-| 3 to 6 | Core chaincode and unit tests |
-| 7 to 9 | Gateway, simulated AutoPay/NACH webhook, four dashboards (NBFC, bank, escrow, RBI SQL) |
-| 10 to 11 | Private data collections, load demo on 2 Lite Peers + 2 Validation Service instances, Falcon deploy |
-| 12 | Demo video, docs, final code submission |
-
-Demo flow: onboard a CLA, disburse a Rs 5 lakh loan 80:20, an EMI arrives and splits instantly, DPD slips and SMA-1 propagates to both books, 30% is sold to a second bank, RBI runs its query in SQL.
+The stock DRUNIX test network ships two peer orgs. The 2025 Directions allow the partner bank to run the escrow account, so the prototype maps Org1MSP to the NBFC and Org2MSP to the partner bank, escrow bank and TLE buyer. The chaincode takes MSP IDs as CLA parameters, so a four org deployment (NBFC, bank, escrow, RBI observer) is a configuration change, not a code change.
 
 ## Repository layout
 
 ```
-chaincode/   Go contracts (from 10 Nov)
-gateway/     Node gateway and dashboards (from 10 Nov)
-network/     DRUNIX test-network config and deploy scripts (from 10 Nov)
-docs/        Pitch deck and architecture notes
+chaincode/hissa/   Go contracts and unit tests
+gateway/           Node gateway, REST API, webhook, role console
+network/           up/down/demo scripts and the collections config
+docs/              Pitch deck
 ```
 
 ## References
